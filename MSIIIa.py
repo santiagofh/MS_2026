@@ -22,12 +22,11 @@ df_est = df_est.rename(columns=col_rename)
 df_ms1 = df_ms.loc[df_ms.MetaSanitaria == meta_tag]
 df_ms1 = df_ms1.merge(df_est, on='IdEstablecimiento', how='left')
 
-df_ms1 = df_ms1.dropna(subset=['Ano', 'Mes'])
+df_ms1 = df_ms1.dropna(subset=['Numerador', 'Denominador'], how='all')
 df_ms1['Ano'] = df_ms1['Ano'].fillna(0).astype(int)
 df_ms1['Mes'] = df_ms1['Mes'].fillna(0).astype(int)
 df_ms1['A\u00f1o_Mes'] = df_ms1['Ano'] * 100 + df_ms1['Mes']
 df_ms1['Numerador'] = df_ms1['Numerador'].fillna(0).astype(int)
-df_ms1['Denominador'] = df_ms1['Denominador'].fillna(0).astype(int)
 df_ms1['IdEstablecimiento'] = df_ms1['IdEstablecimiento'].astype(str)
 df_ms1['nombre_establecimiento'] = df_ms1['nombre_establecimiento'].astype(str)
 df_ms1 = df_ms1.dropna(subset=["servicio_salud", "comuna"])
@@ -36,16 +35,19 @@ df_ms1['codigo_nombre'] = df_ms1['IdEstablecimiento'] + ' - ' + df_ms1['nombre_e
 df_ms1 = df_ms1.groupby(['IdEstablecimiento']).agg({
     'A\u00f1o_Mes': 'max',
     'Numerador': 'sum',
-    'Denominador': 'sum',
+    'Denominador': 'first',
     'codigo_nombre': 'first',
     'Dependencia Administrativa': 'first',
     'Nivel de Atenci\u00f3n': 'first',
     'comuna': 'first',
     'servicio_salud': 'first',
 }).reset_index()
+df_ms1['Denominador'] = df_ms1['Denominador'].fillna(0).astype(int)
 df_ms1['Porcentaje'] = df_ms1['Numerador'] / df_ms1['Denominador']
+df_ms1['Porcentaje'] = df_ms1['Porcentaje'].replace([float('inf'), float('-inf')], float('nan'))
 
 st.title(meta_titulo)
+st.caption("Fuente: REM 2026 (datos acumulados al \u00faltimo mes disponible) y poblaci\u00f3n FONASA inscrita de 0 a 9 a\u00f1os. El denominador anual se cuenta una vez por establecimiento. El porcentaje es acumulado a la fecha de corte; la meta nacional es anual. El cumplimiento se calcula sobre establecimientos con denominador mayor a 0; los que no tienen poblaci\u00f3n se muestran en la tabla pero no se incluyen en el total.")
 
 FILTERS = {
     "servicio_salud": "Servicio de Salud",
@@ -107,15 +109,18 @@ rename_ms1 = {
     'servicio_salud': 'Servicio de Salud',
     'Numerador': 'Numerador',
     'Denominador': 'Denominador',
-    'Porcentaje': 'Cumplimiento de la MS'
+    'Porcentaje': 'Cumplimiento de la MS (%)'
 }
+df_tabla = df_ms1_filtered[col_ms1].copy()
+df_tabla['A\u00f1o_Mes'] = df_tabla['A\u00f1o_Mes'].astype(str).replace('0', 'Sin REM')
+df_tabla['Porcentaje'] = (df_tabla['Porcentaje'] * 100).round(2)
 st.write(f"## Tabla de establecimientos")
 st.write('A continuaci\u00f3n se muestra la tabla de los establecimientos, su numerador, denominador y cumplimiento de la meta sanitaria')
-st.write(df_ms1_filtered[col_ms1].rename(columns=rename_ms1))
+st.write(df_tabla.rename(columns=rename_ms1))
 
 import io
 
-df_export = df_ms1_filtered[col_ms1].rename(columns=rename_ms1)
+df_export = df_tabla.rename(columns=rename_ms1)
 
 output = io.BytesIO()
 with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
@@ -128,8 +133,13 @@ st.download_button(
     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 )
 
-total_numerador = df_ms1_filtered['Numerador'].sum()
-total_denominador = df_ms1_filtered['Denominador'].sum()
+# El denominador de esta meta es una poblacion anual: se cuenta una vez por
+# establecimiento. Los establecimientos sin poblacion (denominador 0) no
+# forman parte del universo de cumplimiento.
+df_ms1_valid = df_ms1_filtered[df_ms1_filtered['Denominador'] > 0]
+
+total_numerador = df_ms1_valid['Numerador'].sum()
+total_denominador = df_ms1_valid['Denominador'].sum()
 total_porcentaje = (total_numerador / total_denominador) if total_denominador > 0 else 0
 
 st.write("## Cumplimiento de la Meta Sanitaria")
@@ -141,9 +151,9 @@ with col1:
 with col2:
     st.metric(label='Denominador', value=total_denominador)
 with col3:
-    st.metric(label='Porcentaje de cumplimiento', value=total_porcentaje)
+    st.metric(label='Porcentaje de cumplimiento', value=f"{total_porcentaje:.1%}")
 with col4:
-    st.metric(label='Meta Nacional', value=meta_nacional)
+    st.metric(label='Meta Nacional', value=f"{meta_nacional:.0%}")
 
 gauge_limit = int(meta_nacional * 100)
 fig = go.Figure(go.Indicator(
@@ -170,7 +180,7 @@ fig = go.Figure(go.Indicator(
 ))
 st.plotly_chart(fig)
 
-df_cumplimiento = df_ms1_filtered.groupby('comuna').agg(
+df_cumplimiento = df_ms1_valid.groupby('comuna').agg(
     total_numerador=('Numerador', 'sum'),
     total_denominador=('Denominador', 'sum')
 ).reset_index()

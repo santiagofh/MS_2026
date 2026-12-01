@@ -8,6 +8,10 @@ fonasa3 = pd.read_excel(path_fonasa, sheet_name='Servicio de Salud', skiprows=3)
 
 fonasa = pd.concat([fonasa1, fonasa2, fonasa3], ignore_index=True)
 
+# Homologacion de codigos FONASA -> DEIS/REM.
+# CESFAM El Abrazo: FONASA informa 311001; DEIS/REM usan 201674.
+fonasa['Código Centro'] = fonasa['Código Centro'].replace({311001: 201674})
+
 sexo_map = {"Mujer": "Mujeres", "Hombre": "Hombres", "Indeterminado": "Sin informaci\u00f3n"}
 if 'Sexo' in fonasa.columns:
     fonasa['Sexo'] = fonasa['Sexo'].replace(sexo_map)

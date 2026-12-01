@@ -1,6 +1,13 @@
 import os
 import pandas as pd
 
+# Homologacion de codigos FONASA -> DEIS/REM.
+# CESFAM El Abrazo Dr. Salvador Allende Gossens: FONASA lo informa con el
+# codigo antiguo 311001; REM/DEIS usan el codigo vigente 201674.
+codigo_crosswalk = {
+    311001: 201674,
+}
+
 directory_2025 = r"D:\DATA\REM\REM_2025"
 directory_2026 = r"D:\DATA\REM\REM_2026"
 
@@ -79,6 +86,9 @@ fonasa2 = pd.read_excel(path_fonasa, sheet_name='ONG', skiprows=3)
 fonasa3 = pd.read_excel(path_fonasa, sheet_name='Servicio de Salud', skiprows=3)
 
 fonasa = pd.concat([fonasa1, fonasa2, fonasa3], ignore_index=True)
+
+# Homologar el codigo antes de calcular cualquier denominador.
+fonasa['Código Centro'] = fonasa['Código Centro'].replace(codigo_crosswalk)
 
 sexo_map = {"Mujer": "Mujeres", "Hombre": "Hombres", "Indeterminado": "Sin informaci\u00f3n"}
 if 'Sexo' in fonasa.columns:
@@ -435,11 +445,11 @@ dfs_finales.append(preparar_df_final(df_MSVII, 'MSVII', 'Numerador_MSVII', 'Deno
 
 df_final = pd.concat(dfs_finales, ignore_index=True)
 
-# Crosswalk: códigos FONASA no vigentes en DEIS → código DEIS actual
-codigo_crosswalk = {
-    '311001': '201674',  # Cesfam El Abrazo Dr. Salvador Allende Gossens
-}
-df_final['IdEstablecimiento'] = df_final['IdEstablecimiento'].astype(str).replace(codigo_crosswalk)
+# Crosswalk final: homologar cualquier codigo remanente en el consolidado.
+df_final['IdEstablecimiento'] = df_final['IdEstablecimiento'].astype(str)
+df_final['IdEstablecimiento'] = df_final['IdEstablecimiento'].replace(
+    {str(k): str(v) for k, v in codigo_crosswalk.items()}
+)
 
 if 'Dependencia Administrativa' in df_deis.columns:
     dep_col = 'Dependencia Administrativa'
