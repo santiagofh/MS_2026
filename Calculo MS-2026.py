@@ -386,10 +386,9 @@ def calcular_MSVII(df_rem, fonasa_rm, region_id):
     df_numerador['Numerador_MSVII'] = df_numerador['temp1'] + df_numerador['temp2']
     df_numerador = df_numerador.drop(columns=['temp1', 'temp2'])
 
-    # ATENCION: range(5, 200) incluye a personas >=40 anios, solapando con range(40, 200).
-    # Eso duplica el conteo de 40-119 anios, inflando el denominador ~46%.
-    # La prevalencia 0.10 corresponde solo a 5-39 anios. Corregido respecto a 2025.
-    edades_list = [range(40, 200), range(5, 40)]
+    # Denominador OOTT 2026: (poblacion 40+ x 11,7%) + (poblacion 5+ x 10,0%).
+    # El asma se aplica a los 5 anos y mas, igual que en el codigo 2025.
+    edades_list = [range(40, 200), range(5, 200)]
     prevalencias_list = [0.117, 0.10]
     df_den_fona = sumar_denominador_fonasa(
         fonasa_rm=fonasa_rm,

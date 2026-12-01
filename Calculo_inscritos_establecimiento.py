@@ -94,7 +94,7 @@ ms5 = sumar_denominador_fonasa(
 
 ms7 = sumar_denominador_fonasa(
     fonasa_rm=fonasa_rm,
-    edades=[range(40, 120), range(5, 40)],
+    edades=[range(40, 200), range(5, 200)],
     sexo=None,
     prevalencias=[0.117, 0.10]
 )
